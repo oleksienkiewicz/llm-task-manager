@@ -37,3 +37,13 @@ docker compose exec db psql -U tasks_user -d tasks -c "\d tasks"
 docker compose down -v
 docker compose up -d
 ```
+
+## Tests
+
+With the database running:
+
+```powershell
+pytest
+```
+
+Tests use a separate `tasks_test` database, so your tasks are not affected.
