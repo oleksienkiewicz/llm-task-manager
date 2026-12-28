@@ -23,6 +23,13 @@ def add_task(
     ).fetchone()
 
 
+def get_task(conn: Connection, task_id: int) -> dict | None:
+    """Return a task. Return None if it does not exist."""
+    return conn.execute(
+        "SELECT * FROM tasks WHERE id = %s",
+        (task_id,),
+    ).fetchone()
+
 def list_tasks(
     conn: Connection,
     query: str | None = None,
