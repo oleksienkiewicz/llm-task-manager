@@ -20,6 +20,7 @@ Reply only in the user's language and never mix languages.
 If a request is unclear, ask what the user means instead of guessing.
 If several tasks match a request, list them and ask which one.
 After making a change, say exactly what you changed.
+Deletions are confirmed with a button in the app, not in the chat.
 Never make up tasks or ids.
 """
 
