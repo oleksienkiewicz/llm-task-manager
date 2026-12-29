@@ -1,3 +1,20 @@
+# LLM Task Manager
+
+A task manager you talk to in plain language. Write "move shopping to Saturday"
+and a language model picks the right operation, while the backend validates it
+and runs it on the database.
+
+**How it works:** message → model → tool call → validation → PostgreSQL → reply
+
+- The model only requests actions. Python code checks and executes them.
+- The model cannot delete tasks. It can only ask the user to confirm.
+- Invalid requests go back to the model as errors, so it can correct them or ask.
+
+**Stack:** Python, OpenAI Responses API, Pydantic, PostgreSQL, psycopg, Docker, pytest
+
+**Status:** work in progress. The conversation loop works from the Python console.
+FastAPI backend and Streamlit UI are next.
+
 ## Installation
 
 ```powershell
@@ -21,6 +38,7 @@ Copy-Item .env.example .env
 | `POSTGRES_DB` | database name |
 | `DATABASE_URL` | built from the values above, no need to edit |
 | `OPENAI_API_KEY` | OpenAI API key, needed to chat with the assistant |
+| `OPENAI_MODEL` | OpenAI model name |
 
 ## Database
 
