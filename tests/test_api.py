@@ -1,5 +1,7 @@
 """Tests for the HTTP API, with a fake model instead of OpenAI."""
 
+from datetime import date
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -105,3 +107,33 @@ def test_history_keeps_only_last_turns():
 
     assert history[0] == 3
     assert len(history) == 2 * sessions.MAX_TURNS
+
+
+def test_tasks_endpoint_returns_unfinished_tasks(api, conn):
+    tasks.add_task(conn, "Shopping", date(2026, 1, 2), "high")
+    done = tasks.add_task(conn, "Done")
+    tasks.complete_task(conn, done["id"])
+
+    assert api.get("/tasks").json() == [
+        {"title": "Shopping", "priority": "high", "due_date": "2026-01-02"}
+    ]
+
+
+def test_deletions_wait_together(api, conn):
+    first, second, third = (tasks.add_task(conn, title) for title in "ABC")
+    use_model(
+        calls("delete_task", task_id=first["id"]),
+        calls("delete_task", task_id=second["id"]),
+        says("Confirm?"),
+        calls("delete_task", task_id=third["id"]),
+        says("Confirm?"),
+    )
+
+    old = send(api, "Delete A and B")["pending_delete"]
+    new = send(api, "Delete C too")["pending_delete"]
+    assert list(new["tasks"].values()) == ["A", "B", "C"]
+
+    data = {"session_id": "s1"}
+    assert api.post(f"/deletions/{old['id']}/confirm", json=data).status_code == 404
+    assert api.post(f"/deletions/{new['id']}/confirm", json=data).status_code == 200
+    assert tasks.list_tasks(conn) == []

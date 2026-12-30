@@ -56,6 +56,18 @@ docker compose down -v
 docker compose up -d
 ```
 
+## Running the app
+
+Start the API and the interface in two terminals:
+
+```powershell
+uvicorn app.main:app --reload --port 8001
+```
+
+```powershell
+streamlit run ui/streamlit_app.py
+```
+
 ## Tests
 
 With the database running:

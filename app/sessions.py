@@ -9,11 +9,14 @@ MAX_TURNS = 10
 
 @dataclass
 class PendingDelete:
-    """A deletion waiting for the user's confirmation."""
+    """Tasks waiting for the user to confirm their deletion."""
 
     id: str
-    task_id: int
-    title: str
+    tasks: dict[int, str]  # task id -> title
+
+    def titles(self) -> str:
+        """Return the titles as text."""
+        return ", ".join(f"„{title}”" for title in self.tasks.values())
 
 
 @dataclass
@@ -31,6 +34,11 @@ class Session:
     def add_note(self, text: str) -> None:
         """Tell the model what happened outside the chat."""
         self.turns[-1].append({"role": "developer", "content": text})
+
+    def request_deletion(self, tasks: dict[int, str]) -> None:
+        """Add tasks to the pending deletion. A new id makes old buttons invalid."""
+        waiting = self.pending_delete.tasks if self.pending_delete else {}
+        self.pending_delete = PendingDelete(str(uuid4()), waiting | tasks)
 
     def take_pending_delete(self, pending_delete_id: str) -> PendingDelete | None:
         """Return the pending deletion and clear it. Return None for a wrong id."""
@@ -50,17 +58,13 @@ def get_session(session_id: str) -> Session:
     return _sessions.setdefault(session_id, Session())
 
 
-def find_pending_delete(turn: list) -> PendingDelete | None:
-    """Return the deletion requested in this turn, if any."""
-    pending = None
+def find_deletions(turn: list) -> dict[int, str]:
+    """Return the tasks the model asked to delete in this turn."""
+    found = {}
     for item in turn:
         if not isinstance(item, dict) or item.get("type") != "function_call_output":
             continue
         data = json.loads(item["output"])
         if data.get("status") == "waiting_for_confirmation":
-            pending = PendingDelete(
-                id=str(uuid4()),
-                task_id=data["task"]["id"],
-                title=data["task"]["title"],
-            )    
-    return pending
+            found[data["task"]["id"]] = data["task"]["title"]
+    return found

@@ -1,6 +1,7 @@
 """HTTP API for the task manager."""
 
 from collections.abc import Iterator
+from datetime import date
 from functools import lru_cache
 from typing import Annotated
 
@@ -12,7 +13,7 @@ from pydantic import BaseModel, Field
 from app import tasks
 from app.agent import run_agent
 from app.database import get_connection
-from app.sessions import PendingDelete, Session, find_pending_delete, get_session
+from app.sessions import PendingDelete, Session, find_deletions, get_session
 
 app = FastAPI(title="LLM Task Manager")
 
@@ -35,6 +36,12 @@ class DeletionResponse(BaseModel):
     message: str
 
 
+class TaskResponse(BaseModel):
+    title: str
+    priority: str
+    due_date: date | None
+
+
 def get_conn() -> Iterator[Connection]:
     """Give the endpoint a connection. Commit when it finishes without an error."""
     with get_connection() as conn:
@@ -51,6 +58,12 @@ Conn = Annotated[Connection, Depends(get_conn, scope="function")]
 Client = Annotated[OpenAI, Depends(get_client)]
 
 
+@app.get("/tasks")
+def get_tasks(conn: Conn) -> list[TaskResponse]:
+    """Return unfinished tasks."""
+    return tasks.list_tasks(conn)
+
+
 @app.post("/chat")
 def chat(request: ChatRequest, conn: Conn, client: Client) -> ChatResponse:
     """Handle one user message."""
@@ -59,9 +72,9 @@ def chat(request: ChatRequest, conn: Conn, client: Client) -> ChatResponse:
     reply, turn = run_agent(client, conn, session.get_history(), request.message)
     session.turns.append(turn)
 
-    pending = find_pending_delete(turn)
-    if pending is not None:
-        session.pending_delete = pending
+    deletions = find_deletions(turn)
+    if deletions:
+        session.request_deletion(deletions)
 
     return ChatResponse(reply=reply, pending_delete=session.pending_delete)
 
@@ -73,9 +86,10 @@ def confirm_deletion(
     """Delete the task after the user's confirmation."""
     session = get_session(request.session_id)
     pending = _take_or_404(session, pending_delete_id)
-    tasks.delete_task(conn, pending.task_id)
-    session.add_note(f'The user confirmed. Task "{pending.title}" was deleted.')
-    return DeletionResponse(message=f"Potwierdzono. Zadanie {pending.title} usunięto.")
+    for task_id in pending.tasks:
+        tasks.delete_task(conn, task_id)
+    session.add_note(f"The user confirmed. Deleted tasks: {pending.titles()}.")
+    return DeletionResponse(message=f"Usunięto: {pending.titles()}.")
 
 
 @app.post("/deletions/{pending_delete_id}/cancel")
@@ -85,8 +99,8 @@ def cancel_deletion(
     """Keep the task and forget the pending deletion."""
     session = get_session(request.session_id)
     pending = _take_or_404(session, pending_delete_id)
-    session.add_note(f'The user cancelled. Task "{pending.title}" was not deleted.')
-    return DeletionResponse(message=f"Anulowano. Zadanie „{pending.title}” zostaje.")
+    session.add_note(f"The user cancelled. Not deleted: {pending.titles()}.")
+    return DeletionResponse(message=f"Anulowano. Zostają: {pending.titles()}.")
 
 
 def _take_or_404(session: Session, pending_delete_id: str) -> PendingDelete:
