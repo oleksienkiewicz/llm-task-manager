@@ -4,7 +4,7 @@ A task manager you talk to in plain language. Write "move shopping to Saturday"
 and a language model picks the right operation, while the backend validates it
 and runs it on the database.
 
-![Chat with the assistant and the task list](docs/screenshot.png)
+![Chat with the assistant and the task list](docs/dashboard.jpg)
 
 *The user asks to delete all workouts. The assistant can only request it, and nothing is deleted until the user clicks the button.*
 
