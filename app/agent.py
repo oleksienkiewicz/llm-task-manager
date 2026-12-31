@@ -1,9 +1,9 @@
 """Conversation loop between the user, the model and the tools."""
 
-from datetime import datetime
+import logging
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-import logging
 from openai import OpenAI, OpenAIError
 from psycopg import Connection
 
@@ -26,23 +26,27 @@ Never make up tasks or ids.
 """
 
 
-def build_instructions() -> str:
+def build_instructions(today: date) -> str:
     """Return the system prompt with today's date."""
-    today = datetime.now(ZoneInfo(TIMEZONE))
     return f"{SYSTEM_PROMPT}\nToday is {today:%A, %Y-%m-%d}."
 
 
 def run_agent(
-    client: OpenAI, conn: Connection, history: list, message: str
+    client: OpenAI,
+    conn: Connection,
+    history: list,
+    message: str,
+    today: date | None = None,
 ) -> tuple[str, list]:
     """Handle one user message. Return the reply and the new conversation items."""
+    today = today or datetime.now(ZoneInfo(TIMEZONE)).date()
     turn = [{"role": "user", "content": message}]
 
     for _ in range(MAX_STEPS):
         try:
             response = client.responses.create(
                 model=OPENAI_MODEL,
-                instructions=build_instructions(),
+                instructions=build_instructions(today),
                 input=history + turn,
                 tools=get_tool_definitions(),
             )
